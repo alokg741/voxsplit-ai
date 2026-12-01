@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxSplit — Adaptive Dual-Voice &amp; Stem Separator</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #192234;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #22d3ee;
+      --violet: #a78bfa;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --radius: 14px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(34, 211, 238, 0.08), transparent 60%),
+                  radial-gradient(900px 500px at 90% 0%, rgba(167, 139, 250, 0.08), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(167, 139, 250, 0.25));
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: #202b40;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #06b6d4, #6366f1);
+      color: #fff;
+      border: none;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      background: linear-gradient(135deg, #06b6d4, #6366f1);
+    }
+
+    .btn-active {
+      background: rgba(34, 211, 238, 0.18);
+      color: var(--cyan);
+      border-color: var(--cyan);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed rgba(34, 211, 238, 0.35);
+      background: rgba(18, 24, 38, 0.75);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.08);
+      transform: scale(1.005);
+    }
+
+    .dropzone.compact {
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      gap: 12px;
+    }
+
+    .dropzone-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .dropzone-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .hidden { display: none !important; }
+
+    /* Controls & Settings Bar */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .field select, .field input[type="range"] {
+      width: 100%;
+    }
+
+    select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.83rem;
+      font-family: inherit;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #243047;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--cyan);
+      cursor: pointer;
+      border: 2px solid #0b0f17;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .progress-track {
+      height: 8px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--violet));
+      transition: width 0.18s ease;
+    }
+
+    /* Transport Bar */
+    .transport {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    .transport-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--cyan);
+      color: #06121e;
+    }
+
+    .btn-circle:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .timeline-wrap {
+      flex: 1;
+      min-width: 180px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .time-label {
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      min-width: 42px;
+    }
+
+    .ab-toggle {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .ab-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .ab-btn.active {
+      background: var(--cyan);
+      color: #06121e;
+    }
+
+    .workflow-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .workflow-presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .workflow-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    /* Stems List */
+    .stems-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stem-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 220px 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+
+    @media (max-width: 820px) {
+      .stem-card {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+    }
+
+    .stem-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stem-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stem-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .stem-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .stem-desc {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .waveform-box {
+      position: relative;
+      height: 62px;
+      background: #0d131f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .waveform-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stem-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .pill-btn.solo-active {
+      background: rgba(251, 191, 36, 0.2);
+      color: var(--amber);
+      border-color: var(--amber);
+    }
+
+    .pill-btn.mute-active {
+      background: rgba(251, 113, 133, 0.2);
+      color: var(--rose);
+      border-color: var(--rose);
+    }
+
+    .gain-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 96px;
+    }
+
+    .gain-val {
+      font-size: 0.72rem;
+      color: var(--muted);
+      width: 32px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Spectrum & Diagnostics */
+    .spectrum-wrap {
+      height: 92px;
+      background: #0d131f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .spectrum-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .stat-chip {
+      font-size: 0.76rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .stat-chip strong {
+      color: var(--text);
+    }
+
+    /* Architecture Info */
+    details.arch-note {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    details.arch-note summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+      user-select: none;
+    }
+
+    details.arch-note p {
+      margin-top: 8px;
+      line-height: 1.55;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      z-index: 999;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M6 6v12M18 6v12M2 10v4M22 10v4"/>
+          </svg>
+        </div>
+        <div>
+          <h1>VoxSplit</h1>
+          <p>Target-Voice Extraction &amp; Instrument Reattach Studio</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnDemo" class="btn" type="button">Load Demo Mix</button>
+        <button id="btnPickFile" class="btn btn-primary" type="button">Upload Audio / Video</button>
+        <input id="fileInput" type="file" accept=".wav,.wave,.mp3,.m4a,.aac,.ogg,.flac,.aiff,.mp4,.mov,.m4v,.webm,.mkv,audio/wav,audio/x-wav,audio/wave,audio/*,video/*" class="hidden" />
+      </div>
+    </header>
+
+    <!-- Dropzone -->
+    <section id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload audio or video file">
+      <div>
+        <div class="dropzone-title" id="dropTitle">Drop or tap to choose any audio or video file (WAV, MP3, M4A, MP4, MOV, WebM)</div>
+        <div class="dropzone-sub" id="dropSub">Choose your target voice register (e.g. Female / High Vocal), extract the target voice, and reattach Bass + Band instruments cleanly.</div>
+      </div>
+    </section>
+
+    <!-- Separation Settings -->
+    <section class="panel" id="settingsPanel">
+      <div class="settings-grid">
+        <div class="field">
+          <label for="registerSelect">Target Voice Profile</label>
+          <select id="registerSelect">
+            <option value="high" selected>Female / High Vocal (210 Hz – 4.8 kHz)</option>
+            <option value="mid">Mid / Tenor &amp; Alto (150 Hz – 3.6 kHz)</option>
+            <option value="low">Male / Low-Mid Vocal (95 Hz – 2.6 kHz)</option>
+            <option value="all">Balanced (All Vocal Registers)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="maskStrength">
+            <span>Bleed Suppression (Wiener Power)</span>
+            <span id="maskStrengthVal">2.2</span>
+          </label>
+          <input id="maskStrength" type="range" min="1.0" max="3.0" step="0.1" value="2.2" />
+        </div>
+        <div class="field">
+          <label for="nmfIter">
+            <span>Adaptive Block-NMF Passes</span>
+            <span id="nmfIterVal">14</span>
+          </label>
+          <input id="nmfIter" type="range" min="6" max="24" step="2" value="14" />
+        </div>
+        <div class="field">
+          <button id="btnReprocess" class="btn btn-primary" type="button" disabled>Re-Separate Voices</button>
+        </div>
+      </div>
+
+      <div id="progressWrap" class="progress-wrap hidden" style="margin-top: 14px;">
+        <div class="progress-header">
+          <span id="progressLabel">Analyzing spectrum…</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Transport & A/B -->
+    <section class="panel hidden" id="workspacePanel">
+      <div class="transport">
+        <div class="transport-left">
+          <button id="btnPlay" class="btn-circle" type="button" aria-label="Play or Pause">
+            <svg id="iconPlay" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <svg id="iconPause" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          </button>
+          <button id="btnStop" class="btn" type="button">Stop</button>
+        </div>
+
+        <div class="timeline-wrap">
+          <span id="timeCurrent" class="time-label">0:00</span>
+          <input id="seekSlider" type="range" min="0" max="1000" value="0" />
+          <span id="timeTotal" class="time-label">0:00</span>
+        </div>
+
+        <div class="ab-toggle" role="group" aria-label="Mix mode">
+          <button id="btnModeSeparated" class="ab-btn active" type="button">Separated Stems</button>
+          <button id="btnModeOriginal" class="ab-btn" type="button">Original Mix</button>
+        </div>
+
+        <button id="btnExportAll" class="btn" type="button">Export All WAV</button>
+      </div>
+
+      <!-- Workflow Presets: Extract Target Voice -> Reattach Instruments -->
+      <div class="workflow-bar">
+        <div class="workflow-presets">
+          <span class="workflow-label">Mix Workflow:</span>
+          <button id="btnExtractVoice1" class="btn" type="button">1. Target Voice Only</button>
+          <button id="btnKaraokeMode" class="btn" type="button">Karaoke Mode</button>
+          <button id="btnResetMix" class="btn" type="button">All Stems</button>
+        </div>
+        <button id="btnExportReattached" class="btn btn-primary" type="button">Export Voice 1 + Instruments WAV</button>
+      </div>
+
+      <div class="stats-row" id="statsRow"></div>
+
+      <div class="spectrum-wrap" style="margin-top: 12px;">
+        <canvas id="spectrumCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Stems -->
+    <section id="stemsList" class="stems-list hidden"></section>
+
+    <!-- Technical Architecture Note -->
+    <details class="arch-note">
+      <summary>Why browser DSP has limits on overlapping singers—and using the Neural AI Backend (HTDemucs + SepFormer)</summary>
+      <p>
+        <strong>Browser DSP Engine:</strong> VoxSplit runs Adaptive HPSS, Dual-F0 pitch-contour tracking, Block-Adaptive NMF, and formant-weighted Wiener masking directly in your browser. Setting <em>Target Voice Profile</em> to <strong>Female / High Vocal</strong> biases Voice 1 toward higher fundamental pitches (200+ Hz) and brighter formants, while routing lower vocal energy to Voice 2.
+      </p>
+      <p>
+        <strong>For studio-clean separation of a girl singing over an original song + original singer:</strong> True zero-bleed separation of two overlapping voices + dense instruments requires deep neural networks (<code>HTDemucs</code> to strip instruments, then <code>SepFormer</code> to separate Singer A vs. Singer B, then reattaching Drums/Bass/Other). Download the companion <code>voxsplit_neural.zip</code> Python script provided in chat to run that exact 3-step neural pipeline locally or on a GPU!
+      </p>
+    </details>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      // --- State ---
+      const state = {
+        audioCtx: null,
+        originalBuffer: null,
+        fileName: '',
+        isStereoLowSep: false,
+        stems: [],
+        isPlaying: false,
+        mixMode: 'separated',
+        karaokeActive: false,
+        playStartTime: 0,
+        pauseOffset: 0,
+        activeSources: [],
+        activeGainNodes: [],
+        analyser: null,
+        rafId: null,
+        isProcessing: false
+      };
+
+      const STEM_META = [
+        { id: 'voice1', name: 'Voice 1 (Target Singer)', desc: 'Primary extracted voice matching target register & formants', color: '#22d3ee' },
+        { id: 'voice2', name: 'Voice 2 (Original / Other)', desc: 'Competing vocal layer & residual mid harmonics', color: '#a78bfa' },
+        { id: 'bass', name: 'Bass & Low-End', desc: 'Sub-bass & low harmonic fundamentals (<185 Hz)', color: '#34d399' },
+        { id: 'inst', name: 'Band & Drums (Adaptive)', desc: 'Time-varying instruments, chords & percussion', color: '#fbbf24' }
+      ];
+
+      // --- DOM ---
+      const el = (id) => document.getElementById(id);
+      const dropzone = el('dropzone');
+      const fileInput = el('fileInput');
+      const btnPickFile = el('btnPickFile');
+      const btnDemo = el('btnDemo');
+      const btnReprocess = el('btnReprocess');
+      const registerSelect = el('registerSelect');
+      const maskStrength = el('maskStrength');
+      const maskStrengthVal = el('maskStrengthVal');
+      const nmfIter = el('nmfIter');
+      const nmfIterVal = el('nmfIterVal');
+      const progressWrap = el('progressWrap');
+      const progressLabel = el('progressLabel');
+      const progressPct = el('progressPct');
+      const progressFill = el('progressFill');
+      const workspacePanel = el('workspacePanel');
+      const stemsList = el('stemsList');
+      const btnPlay = el('btnPlay');
+      const iconPlay = el('iconPlay');
+      const iconPause = el('iconPause');
+      const btnStop = el('btnStop');
+      const seekSlider = el('seekSlider');
+      const timeCurrent = el('timeCurrent');
+      const timeTotal = el('timeTotal');
+      const btnModeSeparated = el('btnModeSeparated');
+      const btnModeOriginal = el('btnModeOriginal');
+      const btnKaraokeMode = el('btnKaraokeMode');
+      const btnExtractVoice1 = el('btnExtractVoice1');
+      const btnResetMix = el('btnResetMix');
+      const btnExportReattached = el('btnExportReattached');
+      const btnExportAll = el('btnExportAll');
+      const statsRow = el('statsRow');
+      const spectrumCanvas = el('spectrumCanvas');
+      const toastEl = el('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
+      }
+
+      function ensureAudioCtx() {
+        if (!state.audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          state.audioCtx = new Ctx();
+        }
+        if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+        return state.audioCtx;
+      }
+
+      function formatTime(sec) {
+        if (!isFinite(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${s.toString().padStart(2, '0')}`;
+      }
+
+      function updateProgress(pct, label) {
+        progressWrap.classList.remove('hidden');
+        progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+        progressPct.textContent = `${Math.round(pct)}%`;
+        if (label) progressLabel.textContent = label;
+      }
+
+      // --- Pure-JS RIFF/WAV Fallback Parser (for iPadOS / 24-bit / 32-bit WAVs) ---
+      function parseWavToAudioBuffer(ctx, arrayBuf) {
+        const view = new DataView(arrayBuf);
+        if (view.byteLength < 44) throw new Error('File too small for WAV');
+        const tag = (off) => String.fromCharCode(
+          view.getUint8(off), view.getUint8(off + 1), view.getUint8(off + 2), view.getUint8(off + 3)
+        );
+        if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('Not a RIFF/WAVE file');
+
+        let offset = 12;
+        let audioFormat = 1;
+        let numChannels = 1;
+        let sampleRate = 44100;
+        let bitsPerSample = 16;
+        let dataOffset = -1;
+        let dataSize = 0;
+
+        while (offset + 8 <= view.byteLength) {
+          const chunkId = tag(offset);
+          const chunkSize = view.getUint32(offset + 4, true);
+          if (chunkId === 'fmt ') {
+            audioFormat = view.getUint16(offset + 8, true);
+            numChannels = view.getUint16(offset + 10, true);
+            sampleRate = view.getUint32(offset + 12, true);
+            bitsPerSample = view.getUint16(offset + 22, true);
+          } else if (chunkId === 'data') {
+            dataOffset = offset + 8;
+            dataSize = Math.min(chunkSize, view.byteLength - dataOffset);
+            break;
+          }
+          offset += 8 + chunkSize + (chunkSize % 2);
+        }
+
+        if (dataOffset < 0 || dataSize <= 0) throw new Error('Missing WAV data chunk');
+        const bytesPerSample = bitsPerSample / 8;
+        const numSamples = Math.floor(dataSize / (numChannels * bytesPerSample));
+        const audioBuf = ctx.createBuffer(Math.min(2, numChannels), numSamples, sampleRate);
+
+        for (let ch = 0; ch < Math.min(2, numChannels); ch++) {
+          const out = audioBuf.getChannelData(ch);
+          for (let i = 0; i < numSamples; i++) {
+            const pos = dataOffset + (i * numChannels + ch) * bytesPerSample;
+            let sample = 0;
+            if (audioFormat === 3 && bitsPerSample === 32) {
+              sample = view.getFloat32(pos, true);
+            } else if (bitsPerSample === 16) {
+              sample = view.getInt16(pos, true) / 32768;
+            } else if (bitsPerSample === 24) {
+              let v = view.getUint8(pos) | (view.getUint8(pos + 1) << 8) | (view.getUint8(pos + 2) << 16);
+              if (v & 0x800000) v |= ~0xFFFFFF;
+              sample = v / 8388608;
+            } else if (bitsPerSample === 32) {
+              sample = view.getInt32(pos, true) / 2147483648;
+            } else if (bitsPerSample === 8) {
+              sample = (view.getUint8(pos) - 128) / 128;
+            }
+            out[i] = Math.max(-1, Math.min(1, sample));
+          }
+        }
+        return audioBuf;
+      }
+
+      async function decodeAudioSafely(ctx, arrayBuf, fileName) {
+        try {
+          return await new Promise((resolve, reject) => {
+            const maybePromise = ctx.decodeAudioData(arrayBuf.slice(0), resolve, reject);
+            if (maybePromise && typeof maybePromise.then === 'function') {
+              maybePromise.then(resolve, reject);
+            }
+          });
+        } catch (nativeErr) {
+          if (/\.wave?$/i.test(fileName) || arrayBuf.byteLength >= 12) {
+            return parseWavToAudioBuffer(ctx, arrayBuf);
+          }
+          throw nativeErr;
+        }
+      }
+
+      // --- Fast Radix-2 Cooley-Tukey FFT ---
+      function buildFFT(N) {
+        const rev = new Uint32Array(N);
+        const logN = Math.log2(N);
+        for (let i = 0; i < N; i++) {
+          let r = 0;
+          for (let j = 0; j < logN; j++) {
+            if ((i >> j) & 1) r |= 1 << (logN - 1 - j);
+          }
+          rev[i] = r;
+        }
+        const cosTable = new Float32Array(N / 2);
+        const sinTable = new Float32Array(N / 2);
+        for (let i = 0; i < N / 2; i++) {
+          const angle = (-2 * Math.PI * i) / N;
+          cosTable[i] = Math.cos(angle);
+          sinTable[i] = Math.sin(angle);
+        }
+
+        function transform(re, im, inverse = false) {
+          for (let i = 0; i < N; i++) {
+            const j = rev[i];
+            if (i < j) {
+              let tmp = re[i]; re[i] = re[j]; re[j] = tmp;
+              tmp = im[i]; im[i] = im[j]; im[j] = tmp;
+            }
+          }
+          for (let size = 2; size <= N; size <<= 1) {
+            const half = size >> 1;
+            const step = N / size;
+            for (let i = 0; i < N; i += size) {
+              for (let j = 0; j < half; j++) {
+                const k = j * step;
+                const c = cosTable[k];
+                const s = inverse ? -sinTable[k] : sinTable[k];
+                const idx1 = i + j;
+                const idx2 = idx1 + half;
+                const tre = re[idx2] * c - im[idx2] * s;
+                const tim = re[idx2] * s + im[idx2] * c;
+                re[idx2] = re[idx1] - tre;
+                im[idx2] = im[idx1] - tim;
+                re[idx1] += tre;
+                im[idx1] += tim;
+              }
+            }
+          }
+          if (inverse) {
+            const invN = 1 / N;
+            for (let i = 0; i < N; i++) {
+              re[i] *= invN;
+              im[i] *= invN;
+            }
+          }
+        }
+        return { transform };
+      }
+
+      const nextTick = () => new Promise((r) => setTimeout(r, 0));
+
+      // --- Adaptive Dual-F0 + Formant-Biased Block-NMF Separation Engine ---
+      async function separateAudioBuffer(audioBuffer) {
+        state.isProcessing = true;
+        btnReprocess.disabled = true;
+        btnDemo.disabled = true;
+        btnPickFile.disabled = true;
+        stopPlayback();
+
+        try {
+          updateProgress(5, 'Analyzing stereo correlation & mid/side energy…');
+          await nextTick();
+
+          const sr = audioBuffer.sampleRate;
+          const length = audioBuffer.length;
+          const ch0 = audioBuffer.getChannelData(0);
+          const ch1 = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : ch0;
+
+          const mid = new Float32Array(length);
+          const side = new Float32Array(length);
+          let midEnergy = 0;
+          let sideEnergy = 0;
+          for (let i = 0; i < length; i++) {
+            const m = 0.5 * (ch0[i] + ch1[i]);
+            const s = 0.5 * (ch0[i] - ch1[i]);
+            mid[i] = m;
+            side[i] = s;
+            midEnergy += m * m;
+            sideEnergy += s * s;
+          }
+          const sideRatio = sideEnergy / (midEnergy + sideEnergy + 1e-12);
+          state.isStereoLowSep = sideRatio < 0.08;
+
+          const N = 2048;
+          const hop = 512;
+          const bins = N / 2 + 1;
+          const numFrames = Math.max(1, Math.floor((length - N) / hop) + 1);
+          const fft = buildFFT(N);
+
+          const win = new Float32Array(N);
+          for (let i = 0; i < N; i++) {
+            win[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / N));
+          }
+
+          updateProgress(14, `Computing STFT (${numFrames} frames)…`);
+          await nextTick();
+
+          const magMid = new Float32Array(numFrames * bins);
+          const reMid = new Float32Array(numFrames * bins);
+          const imMid = new Float32Array(numFrames * bins);
+          const magSide = new Float32Array(numFrames * bins);
+
+          const bufRe = new Float32Array(N);
+          const bufIm = new Float32Array(N);
+          const sideRe = new Float32Array(N);
+          const sideIm = new Float32Array(N);
+
+          for (let t = 0; t < numFrames; t++) {
+            const offset = t * hop;
+            for (let i = 0; i < N; i++) {
+              const idx = offset + i;
+              const w = win[i];
+              bufRe[i] = idx < length ? mid[idx] * w : 0;
+              bufIm[i] = 0;
+              sideRe[i] = idx < length ? side[idx] * w : 0;
+              sideIm[i] = 0;
+            }
+            fft.transform(bufRe, bufIm, false);
+            fft.transform(sideRe, sideIm, false);
+
+            const base = t * bins;
+            for (let f = 0; f < bins; f++) {
+              const r = bufRe[f];
+              const im = bufIm[f];
+              reMid[base + f] = r;
+              imMid[base + f] = im;
+              magMid[base + f] = Math.hypot(r, im);
+              magSide[base + f] = Math.hypot(sideRe[f], sideIm[f]);
+            }
+            if (t % 140 === 0) {
+              updateProgress(14 + (t / numFrames) * 20, `Computing STFT (${t}/${numFrames})…`);
+              await nextTick();
+            }
+          }
+
+          updateProgress(36, 'Running Adaptive HPSS (separating drums vs tonal)…');
+          await nextTick();
+
+          const harmMag = new Float32Array(numFrames * bins);
+          const percMag = new Float32Array(numFrames * bins);
+          const tWin = 7;
+          const fWin = 7;
+
+          for (let t = 0; t < numFrames; t++) {
+            const t0 = Math.max(0, t - tWin);
+            const t1 = Math.min(numFrames - 1, t + tWin);
+            for (let f = 0; f < bins; f++) {
+              let sumT = 0, cntT = 0, maxT = 0;
+              for (let tt = t0; tt <= t1; tt++) {
+                const v = magMid[tt * bins + f];
+                sumT += v;
+                if (v > maxT) maxT = v;
+                cntT++;
+              }
+              const hEst = (sumT - maxT * 0.3) / Math.max(1, cntT - 0.3);
+
+              const f0 = Math.max(0, f - fWin);
+              const f1 = Math.min(bins - 1, f + fWin);
+              let sumF = 0, cntF = 0, maxF = 0;
+              for (let ff = f0; ff <= f1; ff++) {
+                const v = magMid[t * bins + ff];
+                sumF += v;
+                if (v > maxF) maxF = v;
+                cntF++;
+              }
+              const pEst = (sumF - maxF * 0.3) / Math.max(1, cntF - 0.3);
+
+              const h2 = hEst * hEst;
+              const p2 = pEst * pEst;
+              const denom = h2 + p2 + 1e-12;
+              const idx = t * bins + f;
+              harmMag[idx] = magMid[idx] * (h2 / denom);
+              percMag[idx] = magMid[idx] * (p2 / denom);
+            }
+            if (t % 160 === 0) {
+              updateProgress(36 + (t / numFrames) * 14);
+              await nextTick();
+            }
+          }
+
+          const reg = registerSelect.value;
+          let fMinHz = 125, fMaxHz = 4500;
+          if (reg === 'high') { fMinHz = 210; fMaxHz = 4800; }
+          else if (reg === 'mid') { fMinHz = 150; fMaxHz = 3600; }
+          else if (reg === 'low') { fMinHz = 95; fMaxHz = 2600; }
+
+          const hzPerBin = sr / N;
+          const bBassMax = Math.max(2, Math.floor(185 / hzPerBin));
+          const bVocMin = Math.max(2, Math.floor(fMinHz / hzPerBin));
+          const bVocMax = Math.min(bins - 1, Math.ceil(fMaxHz / hzPerBin));
+          const vocBins = bVocMax - bVocMin + 1;
+
+          // --- Stage 3: Dual-F0 Harmonic Salience & Target Register Biasing ---
+          updateProgress(52, 'Tracking dual vocal pitch contours…');
+          await nextTick();
+
+          const numPitchCands = 56;
+          const f0Min = 95, f0Max = 780;
+          const f0Cands = new Float32Array(numPitchCands);
+          for (let p = 0; p < numPitchCands; p++) {
+            f0Cands[p] = f0Min * Math.pow(f0Max / f0Min, p / (numPitchCands - 1));
+          }
+
+          const f0Track1 = new Float32Array(numFrames);
+          const f0Track2 = new Float32Array(numFrames);
+          let prevF1 = reg === 'high' ? 340 : (reg === 'low' ? 145 : 260);
+          let prevF2 = reg === 'high' ? 175 : 330;
+
+          for (let t = 0; t < numFrames; t++) {
+            const base = t * bins;
+            let bestP1 = 0, bestS1 = -1;
+            const scores = new Float32Array(numPitchCands);
+
+            for (let p = 0; p < numPitchCands; p++) {
+              const f0 = f0Cands[p];
+              let s = 0;
+              for (let h = 1; h <= 7; h++) {
+                const b = Math.round((f0 * h) / hzPerBin);
+                if (b < bins) {
+                  const localPeak = Math.max(
+                    harmMag[base + b],
+                    b > 0 ? harmMag[base + b - 1] * 0.8 : 0,
+                    b + 1 < bins ? harmMag[base + b + 1] * 0.8 : 0
+                  );
+                  s += localPeak / Math.sqrt(h);
+                }
+              }
+              // Target register prior
+              let regBias = 1.0;
+              if (reg === 'high') regBias = f0 >= 200 ? 1.35 : 0.65;
+              else if (reg === 'low') regBias = f0 <= 220 ? 1.35 : 0.65;
+              scores[p] = s * regBias;
+              if (scores[p] > bestS1) { bestS1 = scores[p]; bestP1 = p; }
+            }
+
+            let bestP2 = bestP1, bestS2 = -1;
+            const f1Raw = f0Cands[bestP1];
+            for (let p = 0; p < numPitchCands; p++) {
+              const fCand = f0Cands[p];
+              const ratio = fCand > f1Raw ? fCand / f1Raw : f1Raw / fCand;
+              const semitoneDist = Math.abs(12 * Math.log2(fCand / f1Raw));
+              const isOctaveAlias = Math.abs(ratio - 2.0) < 0.14 || Math.abs(ratio - 3.0) < 0.16;
+              if (semitoneDist >= 1.8 && !isOctaveAlias && scores[p] > bestS2) {
+                bestS2 = scores[p];
+                bestP2 = p;
+              }
+            }
+
+            const candA = f0Cands[bestP1];
+            const candB = f0Cands[bestP2];
+
+            // Assign higher pitch to Voice 1 in 'high' mode, lower in 'low' mode, or continuity otherwise
+            if (reg === 'high') {
+              f0Track1[t] = Math.max(candA, candB);
+              f0Track2[t] = Math.min(candA, candB);
+            } else if (reg === 'low') {
+              f0Track1[t] = Math.min(candA, candB);
+              f0Track2[t] = Math.max(candA, candB);
+            } else {
+              const costKeep = Math.abs(Math.log2(candA / prevF1)) + Math.abs(Math.log2(candB / prevF2));
+              const costSwap = Math.abs(Math.log2(candB / prevF1)) + Math.abs(Math.log2(candA / prevF2));
+              if (costSwap + 0.08 < costKeep) {
+                f0Track1[t] = candB;
+                f0Track2[t] = candA;
+              } else {
+                f0Track1[t] = candA;
+                f0Track2[t] = candB;
+              }
+            }
+            prevF1 = 0.7 * prevF1 + 0.3 * f0Track1[t];
+            prevF2 = 0.7 * prevF2 + 0.3 * f0Track2[t];
+          }
+
+          // --- Stage 4: Block-Adaptive NMF ---
+          updateProgress(64, 'Running Block-Adaptive NMF for changing instruments…');
+          await nextTick();
+
+          const K = 4;
+          const blockFrames = Math.min(numFrames, 110);
+          const blockHop = Math.max(1, Math.floor(blockFrames * 0.72));
+          const numBlocks = Math.max(1, Math.ceil((numFrames - blockFrames) / blockHop) + 1);
+          const numIter = parseInt(nmfIter.value, 10) || 14;
+          const eps = 1e-8;
+
+          const estLead = new Float32Array(numFrames * vocBins);
+          const estHarm = new Float32Array(numFrames * vocBins);
+          const estBand = new Float32Array(numFrames * vocBins);
+          const blockWeight = new Float32Array(numFrames);
+
+          let W = new Float32Array(vocBins * K);
+          let seed = 2026;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return 0.15 + 0.85 * (seed / 4294967296);
+          };
+          for (let f = 0; f < vocBins; f++) {
+            const normF = f / Math.max(1, vocBins - 1);
+            W[f * K + 0] = rand() * Math.exp(-Math.pow((normF - (reg === 'high' ? 0.36 : 0.22)) / 0.25, 2));
+            W[f * K + 1] = rand() * Math.exp(-Math.pow((normF - 0.18) / 0.28, 2));
+            W[f * K + 2] = rand() * (0.4 + 0.6 * normF);
+            W[f * K + 3] = rand() * (0.85 - 0.5 * normF);
+          }
+
+          for (let b = 0; b < numBlocks; b++) {
+            const tStart = Math.min(b * blockHop, Math.max(0, numFrames - blockFrames));
+            const tLen = Math.min(blockFrames, numFrames - tStart);
+            const H = new Float32Array(K * tLen);
+            for (let i = 0; i < H.length; i++) H[i] = rand();
+            const WH = new Float32Array(vocBins * tLen);
+
+            for (let it = 0; it < numIter; it++) {
+              for (let f = 0; f < vocBins; f++) {
+                const wBase = f * K;
+                const whBase = f * tLen;
+                for (let t = 0; t < tLen; t++) {
+                  let s = eps;
+                  for (let k = 0; k < K; k++) s += W[wBase + k] * H[k * tLen + t];
+                  WH[whBase + t] = s;
+                }
+              }
+              for (let k = 0; k < K; k++) {
+                for (let t = 0; t < tLen; t++) {
+                  let num = 0, den = eps;
+                  const fBase = (tStart + t) * bins + bVocMin;
+                  for (let f = 0; f < vocBins; f++) {
+                    const w = W[f * K + k];
+                    num += w * (harmMag[fBase + f] / WH[f * tLen + t]);
+                    den += w;
+                  }
+                  H[k * tLen + t] *= num / den;
+                }
+              }
+              for (let f = 0; f < vocBins; f++) {
+                const wBase = f * K;
+                const whBase = f * tLen;
+                for (let t = 0; t < tLen; t++) {
+                  let s = eps;
+                  for (let k = 0; k < K; k++) s += W[wBase + k] * H[k * tLen + t];
+                  WH[whBase + t] = s;
+                }
+              }
+              for (let f = 0; f < vocBins; f++) {
+                const whBase = f * tLen;
+                for (let k = 0; k < K; k++) {
+                  let num = 0, den = eps;
+                  const hBase = k * tLen;
+                  for (let t = 0; t < tLen; t++) {
+                    const h = H[hBase + t];
+                    num += h * (harmMag[(tStart + t) * bins + (bVocMin + f)] / WH[whBase + t]);
+                    den += h;
+                  }
+                  W[f * K + k] *= num / den;
+                }
+              }
+            }
+
+            const compScores = [];
+            for (let k = 0; k < K; k++) {
+              let eSum = 0, hMean = 0, hVar = 0;
+              for (let t = 0; t < tLen; t++) hMean += H[k * tLen + t];
+              hMean /= tLen;
+              for (let t = 0; t < tLen; t++) {
+                const d = H[k * tLen + t] - hMean;
+                hVar += d * d;
+              }
+              for (let f = 0; f < vocBins; f++) {
+                const hz = (bVocMin + f) * hzPerBin;
+                const targetBand = reg === 'high' ? (hz >= 320 && hz <= 3400) : (hz >= 190 && hz <= 2500);
+                eSum += W[f * K + k] * (targetBand ? 1.6 : 0.55);
+              }
+              compScores.push({ k, score: eSum * Math.sqrt(hVar + 1e-6) });
+            }
+            compScores.sort((a, b) => b.score - a.score);
+            const k1 = compScores[0].k;
+            const k2 = compScores[1].k;
+            const k3 = compScores[2].k;
+            const k4 = compScores[3].k;
+
+            for (let t = 0; t < tLen; t++) {
+              const gT = tStart + t;
+              const edgeWin = Math.sin(Math.PI * ((t + 0.5) / tLen));
+              blockWeight[gT] += edgeWin;
+              const outBase = gT * vocBins;
+              for (let f = 0; f < vocBins; f++) {
+                estLead[outBase + f] += edgeWin * W[f * K + k1] * H[k1 * tLen + t];
+                estHarm[outBase + f] += edgeWin * W[f * K + k2] * H[k2 * tLen + t];
+                estBand[outBase + f] += edgeWin * (W[f * K + k3] * H[k3 * tLen + t] + W[f * K + k4] * H[k4 * tLen + t]);
+              }
+            }
+
+            updateProgress(64 + ((b + 1) / numBlocks) * 18, `Adaptive block ${b + 1}/${numBlocks}…`);
+            await nextTick();
+          }
+
+          // --- Stage 5: Hybrid Dual-F0 Comb + Wiener Soft Masking ---
+          updateProgress(84, 'Synthesizing target voice & reattachable instrument stems…');
+          await nextTick();
+
+          const wienerPow = parseFloat(maskStrength.value) || 2.2;
+          const stemOut = [
+            new Float32Array(length),
+            new Float32Array(length),
+            new Float32Array(length),
+            new Float32Array(length)
+          ];
+          const winNorm = new Float32Array(length);
+          const tmpRe = [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+          const tmpIm = [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+
+          for (let t = 0; t < numFrames; t++) {
+            const base = t * bins;
+            const bw = Math.max(1e-6, blockWeight[t]);
+            const f1 = f0Track1[t];
+            const f2 = f0Track2[t];
+
+            for (let s = 0; s < 4; s++) {
+              tmpRe[s].fill(0);
+              tmpIm[s].fill(0);
+            }
+
+            for (let f = 0; f < bins; f++) {
+              const idx = base + f;
+              const re = reMid[idx];
+              const im = imMid[idx];
+              const mMid = magMid[idx];
+              const mSide = magSide[idx];
+              const mHarm = harmMag[idx];
+              const mPerc = percMag[idx];
+
+              const centerWeight = state.isStereoLowSep ? 1.0 : Math.max(0.12, 1.0 - (mSide / (mMid + mSide + 1e-9)) * 0.88);
+              let eV1 = 0, eV2 = 0, eBass = 0, eInst = mPerc + mSide * 0.65;
+
+              if (f <= bBassMax) {
+                eBass = mHarm * 1.15;
+                eInst += mPerc * 0.5;
+              } else if (f >= bVocMin && f <= bVocMax) {
+                const vf = f - bVocMin;
+                const vLead = estLead[t * vocBins + vf] / bw;
+                const vHarm = estHarm[t * vocBins + vf] / bw;
+                const vBand = estBand[t * vocBins + vf] / bw;
+                const vTot = vLead + vHarm + vBand + 1e-9;
+
+                const hz = f * hzPerBin;
+                const h1Dist = Math.abs(hz - Math.round(hz / f1) * f1) / (f1 * 0.055 + 5);
+                const h2Dist = Math.abs(hz - Math.round(hz / f2) * f2) / (f2 * 0.055 + 5);
+                const comb1 = Math.exp(-h1Dist * h1Dist);
+                const comb2 = Math.exp(-h2Dist * h2Dist);
+
+                const nmfV1 = mHarm * (vLead / vTot) * centerWeight;
+                const nmfV2 = mHarm * (vHarm / vTot) * centerWeight;
+                const combPool = nmfV1 + nmfV2;
+
+                eV1 = 0.45 * nmfV1 + 0.55 * combPool * (comb1 / (comb1 + comb2 + 0.12));
+                eV2 = 0.45 * nmfV2 + 0.55 * combPool * (comb2 / (comb1 + comb2 + 0.12));
+                eInst += mHarm * (vBand / vTot) + mHarm * (1 - centerWeight);
+              } else {
+                eV1 = mHarm * 0.18 * centerWeight;
+                eV2 = mHarm * 0.08 * centerWeight;
+                eInst += mHarm * 0.74;
+              }
+
+              const pV1 = Math.pow(eV1, wienerPow);
+              const pV2 = Math.pow(eV2, wienerPow);
+              const pBass = Math.pow(eBass, wienerPow);
+              const pInst = Math.pow(eInst, wienerPow);
+              const pSum = pV1 + pV2 + pBass + pInst + 1e-12;
+              const masks = [pV1 / pSum, pV2 / pSum, pBass / pSum, pInst / pSum];
+
+              for (let s = 0; s < 4; s++) {
+                const mk = masks[s];
+                tmpRe[s][f] = re * mk;
+                tmpIm[s][f] = im * mk;
+                if (f > 0 && f < N / 2) {
+                  tmpRe[s][N - f] = re * mk;
+                  tmpIm[s][N - f] = -im * mk;
+                }
+              }
+            }
+
+            const offset = t * hop;
+            for (let s = 0; s < 4; s++) {
+              fft.transform(tmpRe[s], tmpIm[s], true);
+              for (let i = 0; i < N; i++) {
+                if (offset + i < length) stemOut[s][offset + i] += tmpRe[s][i] * win[i];
+              }
+            }
+            for (let i = 0; i < N; i++) {
+              if (offset + i < length) winNorm[offset + i] += win[i] * win[i];
+            }
+
+            if (t % 140 === 0) {
+              updateProgress(84 + (t / numFrames) * 14);
+              await nextTick();
+            }
+          }
+
+          for (let i = 0; i < length; i++) {
+            const norm = winNorm[i] > 1e-6 ? 1 / winNorm[i] : 1;
+            for (let s = 0; s < 4; s++) stemOut[s][i] *= norm;
+          }
+
+          const ctx = ensureAudioCtx();
+          state.stems = STEM_META.map((meta, idx) => {
+            const buf = ctx.createBuffer(1, length, sr);
+            buf.copyToChannel(stemOut[idx], 0);
+            return { ...meta, buffer: buf, gain: 1.0, muted: false, solo: false };
+          });
+          state.karaokeActive = false;
+          updateWorkflowButtons('all');
+
+          updateProgress(100, 'Adaptive separation complete');
+          renderWorkspace();
+          showToast('Voices & instruments separated');
+        } finally {
+          state.isProcessing = false;
+          btnReprocess.disabled = false;
+          btnDemo.disabled = false;
+          btnPickFile.disabled = false;
+          setTimeout(() => progressWrap.classList.add('hidden'), 500);
+        }
+      }
+
+      // --- Demo Track Synthesizer (Girl Singing Over Song + Original Singer) ---
+      async function loadDemoMix() {
+        const ctx = ensureAudioCtx();
+        const sr = ctx.sampleRate;
+        const duration = 8.0;
+        const len = Math.floor(sr * duration);
+        const buf = ctx.createBuffer(2, len, sr);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        const chords = [
+          [220.0, 261.63, 329.63],
+          [174.61, 220.0, 261.63],
+          [261.63, 329.63, 392.0],
+          [196.0, 246.94, 293.66]
+        ];
+        const bassNotes = [110.0, 87.31, 130.81, 98.0];
+        const girlMelody = [440, 493.88, 523.25, 493.88, 440, 392, 440, 523.25];
+        const origMelody = [196.0, 220.0, 246.94, 220.0, 196.0, 174.61, 196.0, 246.94];
+
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const bar = Math.min(3, Math.floor(t / (duration / 4)));
+          const beatT = (t % 0.5) / 0.5;
+
+          const bass = Math.sin(2 * Math.PI * bassNotes[bar] * t) * 0.22 * (1 - 0.35 * beatT);
+          const kickEnv = Math.exp(-beatT * 18);
+          const kick = Math.sin(2 * Math.PI * (50 + 95 * Math.exp(-beatT * 24)) * t) * 0.25 * kickEnv;
+          const isChorus = t >= duration * 0.5;
+          const hat = (isChorus && beatT > 0.45 && beatT < 0.58) ? (Math.random() * 2 - 1) * 0.11 : 0;
+
+          let pad = 0;
+          for (const f of chords[bar]) {
+            pad += Math.sin(2 * Math.PI * f * t) * 0.055;
+            if (isChorus) pad += Math.sin(2 * Math.PI * f * 2 * t) * 0.025;
+          }
+
+          const mIdx = Math.min(7, Math.floor(t / (duration / 8)));
+          const vEnv = Math.sin(Math.PI * ((t % (duration / 8)) / (duration / 8)));
+          const fGirl = girlMelody[mIdx] * (1 + 0.008 * Math.sin(2 * Math.PI * 5.5 * t));
+          const girl = (
+            Math.sin(2 * Math.PI * fGirl * t) * 0.55 +
+            Math.sin(2 * Math.PI * fGirl * 2 * t) * 0.28 +
+            Math.sin(2 * Math.PI * fGirl * 3 * t) * 0.14
+          ) * 0.28 * Math.pow(Math.max(0, vEnv), 0.4);
+
+          const fOrig = origMelody[mIdx] * (1 + 0.006 * Math.sin(2 * Math.PI * 4.8 * t));
+          const orig = (
+            Math.sin(2 * Math.PI * fOrig * t) * 0.5 +
+            Math.sin(2 * Math.PI * fOrig * 2 * t) * 0.32
+          ) * 0.19 * Math.pow(Math.max(0, vEnv), 0.5);
+
+          const monoMix = bass + kick + hat + pad + girl + orig;
+          L[i] = Math.max(-0.98, Math.min(0.98, monoMix + pad * 0.04));
+          R[i] = Math.max(-0.98, Math.min(0.98, monoMix - pad * 0.04));
+        }
+
+        state.originalBuffer = buf;
+        state.fileName = 'demo_girl_over_song.wav';
+        dropzone.classList.add('compact');
+        el('dropTitle').textContent = `Loaded: ${state.fileName}`;
+        el('dropSub').textContent = `${duration.toFixed(1)}s • ${sr} Hz • Girl singing over original singer + changing band`;
+        await separateAudioBuffer(buf);
+      }
+
+      async function tryNeuralBackend(file) {
+        if (location.protocol === 'file:') return false;
+        const form = new FormData();
+        form.append('file', file);
+        form.append('keep_voice', '1');
+        updateProgress(18, 'Uploading to HTDemucs + SepFormer Neural AI…');
+        const res = await fetch('/api/separate', { method: 'POST', body: form });
+        if (!res.ok) throw new Error('Neural backend unavailable');
+        const data = await res.json();
+        updateProgress(72, 'Downloading neural-separated stems…');
+        const ctx = ensureAudioCtx();
+        const urls = [data.stems.voice1, data.stems.voice2, data.stems.bass, data.stems.band];
+        const bufs = await Promise.all(urls.map(async (u) => {
+          const r = await fetch(u);
+          const ab = await r.arrayBuffer();
+          return await decodeAudioSafely(ctx, ab, 'stem.wav');
+        }));
+        state.originalBuffer = bufs[0];
+        state.fileName = file.name;
+        state.isStereoLowSep = false;
+        state.stems = STEM_META.map((meta, idx) => ({
+          ...meta,
+          buffer: bufs[idx],
+          gain: 1.0,
+          muted: false,
+          solo: false
+        }));
+        updateProgress(100, 'Neural AI separation complete');
+        renderWorkspace();
+        showToast('Neural AI (HTDemucs + SepFormer) separation complete!');
+        return true;
+      }
+
+      async function handleFile(file) {
+        if (!file) return;
+        const ctx = ensureAudioCtx();
+        updateProgress(4, `Decoding ${file.name}…`);
+        try {
+          const usedNeural = await tryNeuralBackend(file);
+          if (usedNeural) {
+            setTimeout(() => progressWrap.classList.add('hidden'), 500);
+            return;
+          }
+        } catch (_) {
+          // Fall back to client-side DSP when running standalone without Python backend
+        }
+        try {
+          const arrayBuf = await file.arrayBuffer();
+          const decoded = await decodeAudioSafely(ctx, arrayBuf, file.name);
+          state.originalBuffer = decoded;
+          state.fileName = file.name;
+          dropzone.classList.add('compact');
+          el('dropTitle').textContent = `Loaded: ${file.name}`;
+          el('dropSub').textContent = `${decoded.duration.toFixed(1)}s • ${decoded.sampleRate} Hz • ${decoded.numberOfChannels} ch`;
+          await separateAudioBuffer(decoded);
+        } catch (err) {
+          progressWrap.classList.add('hidden');
+          showToast('Could not decode this file. Try WAV, MP3, M4A, MP4, or MOV.');
+        }
+      }
+
+      // --- Rendering Workspace & Waveforms ---
+      function renderWorkspace() {
+        workspacePanel.classList.remove('hidden');
+        stemsList.classList.remove('hidden');
+
+        const dur = state.originalBuffer.duration;
+        timeTotal.textContent = formatTime(dur);
+        timeCurrent.textContent = formatTime(state.pauseOffset);
+        seekSlider.value = Math.round((state.pauseOffset / Math.max(0.001, dur)) * 1000);
+
+        statsRow.innerHTML = `
+          <span class="stat-chip">File: <strong>${escapeHtml(state.fileName)}</strong></span>
+          <span class="stat-chip">Duration: <strong>${dur.toFixed(1)}s</strong></span>
+          <span class="stat-chip">Sample Rate: <strong>${state.originalBuffer.sampleRate} Hz</strong></span>
+          <span class="stat-chip">Engine: <strong>${state.isStereoLowSep ? 'Dual-F0 + Block-NMF (Mono)' : 'Mid-Side + Dual-F0 + Block-NMF'}</strong></span>
+        `;
+
+        stemsList.innerHTML = '';
+        state.stems.forEach((stem, idx) => {
+          const card = document.createElement('div');
+          card.className = 'stem-card';
+          card.innerHTML = `
+            <div class="stem-meta">
+              <div class="stem-title-row">
+                <span class="stem-dot" style="background:${stem.color}"></span>
+                <span class="stem-name">${stem.name}</span>
+              </div>
+              <span class="stem-desc">${stem.desc}</span>
+            </div>
+            <div class="waveform-box" data-idx="${idx}">
+              <canvas id="wf-${stem.id}"></canvas>
+            </div>
+            <div class="stem-controls">
+              <button class="pill-btn ${stem.solo ? 'solo-active' : ''}" data-action="solo" data-idx="${idx}" title="Solo">S</button>
+              <button class="pill-btn ${stem.muted ? 'mute-active' : ''}" data-action="mute" data-idx="${idx}" title="Mute">M</button>
+              <div class="gain-wrap">
+                <input type="range" min="0" max="1.5" step="0.05" value="${stem.gain}" data-action="gain" data-idx="${idx}" aria-label="${stem.name} volume" />
+                <span class="gain-val">${Math.round(stem.gain * 100)}%</span>
+              </div>
+              <button class="btn" data-action="export" data-idx="${idx}" type="button">WAV</button>
+            </div>
+          `;
+          stemsList.appendChild(card);
+        });
+
+        requestAnimationFrame(() => drawAllWaveforms());
+      }
+
+      function syncStemCardButtons() {
+        state.stems.forEach((stem, idx) => {
+          const soloBtn = stemsList.querySelector(`button[data-action="solo"][data-idx="${idx}"]`);
+          const muteBtn = stemsList.querySelector(`button[data-action="mute"][data-idx="${idx}"]`);
+          if (soloBtn) soloBtn.classList.toggle('solo-active', stem.solo);
+          if (muteBtn) muteBtn.classList.toggle('mute-active', stem.muted);
+        });
+      }
+
+      function updateWorkflowButtons(mode) {
+        btnExtractVoice1.classList.toggle('btn-active', mode === 'voice1');
+        btnKaraokeMode.classList.toggle('btn-active', mode === 'reattach');
+        btnResetMix.classList.toggle('btn-active', mode === 'all');
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function drawAllWaveforms() {
+        const dur = state.originalBuffer ? state.originalBuffer.duration : 1;
+        const progress = Math.min(1, Math.max(0, getCurrentTime() / Math.max(0.001, dur)));
+
+        state.stems.forEach((stem) => {
+          const canvas = el(`wf-${stem.id}`);
+          if (!canvas) return;
+          const rect = canvas.parentElement.getBoundingClientRect();
+          const w = Math.max(200, Math.floor(rect.width));
+          const h = Math.max(40, Math.floor(rect.height));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+
+          const data = stem.buffer.getChannelData(0);
+          const step = Math.max(1, Math.floor(data.length / w));
+          const midY = h / 2;
+
+          for (let x = 0; x < w; x++) {
+            let min = 1, max = -1;
+            const start = x * step;
+            for (let j = 0; j < step; j++) {
+              const v = data[start + j] || 0;
+              if (v < min) min = v;
+              if (v > max) max = v;
+            }
+            const y1 = midY + min * midY * 0.9;
+            const y2 = midY + max * midY * 0.9;
+            ctx.fillStyle = (x / w) <= progress ? stem.color : 'rgba(148, 163, 184, 0.35)';
+            ctx.fillRect(x, y1, 1, Math.max(1.5, y2 - y1));
+          }
+
+          const px = Math.round(progress * w);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px, 0, 1.5, h);
+        });
+      }
+
+      // --- Playback Engine ---
+      function getCurrentTime() {
+        if (!state.isPlaying || !state.audioCtx) return state.pauseOffset;
+        return Math.min(state.originalBuffer.duration, state.pauseOffset + (state.audioCtx.currentTime - state.playStartTime));
+      }
+
+      function applyStemGains() {
+        if (state.mixMode === 'original') return;
+        const anySolo = state.stems.some((s) => s.solo);
+        state.stems.forEach((stem, idx) => {
+          const gNode = state.activeGainNodes[idx];
+          if (!gNode) return;
+          const audible = anySolo ? stem.solo && !stem.muted : !stem.muted;
+          gNode.gain.setTargetAtTime(audible ? stem.gain : 0, state.audioCtx.currentTime, 0.015);
+        });
+      }
+
+      function startPlayback(offsetSec = state.pauseOffset) {
+        if (!state.originalBuffer || state.stems.length === 0) return;
+        stopSourcesOnly();
+        const ctx = ensureAudioCtx();
+
+        state.analyser = ctx.createAnalyser();
+        state.analyser.fftSize = 256;
+        state.analyser.connect(ctx.destination);
+
+        const startAt = ctx.currentTime + 0.02;
+        state.playStartTime = startAt;
+        state.pauseOffset = Math.max(0, Math.min(offsetSec, state.originalBuffer.duration - 0.05));
+
+        if (state.mixMode === 'original') {
+          const src = ctx.createBufferSource();
+          src.buffer = state.originalBuffer;
+          src.connect(state.analyser);
+          src.start(startAt, state.pauseOffset);
+          src.onended = () => {
+            if (state.isPlaying && getCurrentTime() >= state.originalBuffer.duration - 0.06) stopPlayback();
+          };
+          state.activeSources = [src];
+          state.activeGainNodes = [];
+        } else {
+          const anySolo = state.stems.some((s) => s.solo);
+          state.activeSources = [];
+          state.activeGainNodes = [];
+          state.stems.forEach((stem, idx) => {
+            const src = ctx.createBufferSource();
+            src.buffer = stem.buffer;
+            const gNode = ctx.createGain();
+            const audible = anySolo ? stem.solo && !stem.muted : !stem.muted;
+            gNode.gain.value = audible ? stem.gain : 0;
+            src.connect(gNode);
+            gNode.connect(state.analyser);
+            src.start(startAt, state.pauseOffset);
+            if (idx === 0) {
+              src.onended = () => {
+                if (state.isPlaying && getCurrentTime() >= state.originalBuffer.duration - 0.06) stopPlayback();
+              };
+            }
+            state.activeSources.push(src);
+            state.activeGainNodes.push(gNode);
+          });
+        }
+
+        state.isPlaying = true;
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+        animateLoop();
+      }
+
+      function stopSourcesOnly() {
+        state.activeSources.forEach((s) => {
+          try { s.onended = null; s.stop(); } catch (_) {}
+        });
+        state.activeSources = [];
+        state.activeGainNodes = [];
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+      }
+
+      function pausePlayback() {
+        if (!state.isPlaying) return;
+        state.pauseOffset = getCurrentTime();
+        stopSourcesOnly();
+        state.isPlaying = false;
+        iconPlay.classList.remove('hidden');
+        iconPause.classList.add('hidden');
+        drawAllWaveforms();
+      }
+
+      function stopPlayback() {
+        stopSourcesOnly();
+        state.isPlaying = false;
+        state.pauseOffset = 0;
+        iconPlay.classList.remove('hidden');
+        iconPause.classList.add('hidden');
+        if (state.originalBuffer) {
+          timeCurrent.textContent = '0:00';
+          seekSlider.value = 0;
+          drawAllWaveforms();
+        }
+        clearSpectrum();
+      }
+
+      function clearSpectrum() {
+        const ctx = spectrumCanvas.getContext('2d');
+        ctx.clearRect(0, 0, spectrumCanvas.width, spectrumCanvas.height);
+      }
+
+      function animateLoop() {
+        if (!state.isPlaying) return;
+        const dur = state.originalBuffer.duration;
+        const cur = getCurrentTime();
+        timeCurrent.textContent = formatTime(cur);
+        seekSlider.value = Math.round((cur / Math.max(0.001, dur)) * 1000);
+        drawAllWaveforms();
+
+        if (state.analyser) {
+          const rect = spectrumCanvas.parentElement.getBoundingClientRect();
+          const w = Math.max(200, Math.floor(rect.width));
+          const h = Math.max(60, Math.floor(rect.height));
+          if (spectrumCanvas.width !== w || spectrumCanvas.height !== h) {
+            spectrumCanvas.width = w;
+            spectrumCanvas.height = h;
+          }
+          const ctx = spectrumCanvas.getContext('2d');
+          const bins = state.analyser.frequencyBinCount;
+          const freqData = new Uint8Array(bins);
+          state.analyser.getByteFrequencyData(freqData);
+          ctx.clearRect(0, 0, w, h);
+          const barW = w / bins;
+          for (let i = 0; i < bins; i++) {
+            const val = freqData[i] / 255;
+            const bh = val * h * 0.92;
+            const grad = ctx.createLinearGradient(0, h - bh, 0, h);
+            grad.addColorStop(0, '#22d3ee');
+            grad.addColorStop(1, '#6366f1');
+            ctx.fillStyle = grad;
+            ctx.fillRect(i * barW, h - bh, Math.max(1, barW - 1), bh);
+          }
+        }
+
+        state.rafId = requestAnimationFrame(animateLoop);
+      }
+
+      // --- WAV Export ---
+      function audioBufferToWavBlob(buffer) {
+        const numCh = buffer.numberOfChannels;
+        const sr = buffer.sampleRate;
+        const len = buffer.length;
+        const dataBytes = len * numCh * 2;
+        const ab = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(ab);
+
+        const writeStr = (off, s) => {
+          for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+        };
+
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numCh, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * numCh * 2, true);
+        view.setUint16(32, numCh * 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataBytes, true);
+
+        let offset = 44;
+        for (let i = 0; i < len; i++) {
+          for (let c = 0; c < numCh; c++) {
+            const sample = Math.max(-1, Math.min(1, buffer.getChannelData(c)[i]));
+            view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+            offset += 2;
+          }
+        }
+        return new Blob([ab], { type: 'audio/wav' });
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function downloadStemWav(stem) {
+        const base = (state.fileName || 'track').replace(/\.[^.]+$/, '');
+        downloadBlob(audioBufferToWavBlob(stem.buffer), `${base}_${stem.id}.wav`);
+      }
+
+      function exportReattachedMix() {
+        if (state.stems.length < 4 || !state.originalBuffer) return;
+        const ctx = ensureAudioCtx();
+        const len = state.originalBuffer.length;
+        const sr = state.originalBuffer.sampleRate;
+        const outBuf = ctx.createBuffer(1, len, sr);
+        const out = outBuf.getChannelData(0);
+        // Reattach Voice 1 + Bass + Band & Drums (excluding Voice 2)
+        const v1 = state.stems[0].buffer.getChannelData(0);
+        const g1 = state.stems[0].muted ? 0 : state.stems[0].gain;
+        const bass = state.stems[2].buffer.getChannelData(0);
+        const gBass = state.stems[2].muted ? 0 : state.stems[2].gain;
+        const inst = state.stems[3].buffer.getChannelData(0);
+        const gInst = state.stems[3].muted ? 0 : state.stems[3].gain;
+        for (let i = 0; i < len; i++) {
+          out[i] = Math.max(-0.98, Math.min(0.98, v1[i] * g1 + bass[i] * gBass + inst[i] * gInst));
+        }
+        const base = (state.fileName || 'track').replace(/\.[^.]+$/, '');
+        downloadBlob(audioBufferToWavBlob(outBuf), `${base}_voice1_reattached.wav`);
+        showToast('Exported Voice 1 + Reattached Instruments WAV');
+      }
+
+      // --- Event Listeners ---
+      btnPickFile.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+      });
+
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+      });
+
+      btnDemo.addEventListener('click', () => {
+        if (!state.isProcessing) loadDemoMix();
+      });
+
+      btnReprocess.addEventListener('click', () => {
+        if (state.originalBuffer && !state.isProcessing) separateAudioBuffer(state.originalBuffer);
+      });
+
+      maskStrength.addEventListener('input', () => {
+        maskStrengthVal.textContent = parseFloat(maskStrength.value).toFixed(1);
+      });
+
+      nmfIter.addEventListener('input', () => {
+        nmfIterVal.textContent = nmfIter.value;
+      });
+
+      btnPlay.addEventListener('click', () => {
+        if (state.isPlaying) pausePlayback();
+        else startPlayback(state.pauseOffset);
+      });
+
+      btnStop.addEventListener('click', stopPlayback);
+
+      seekSlider.addEventListener('input', () => {
+        if (!state.originalBuffer) return;
+        const target = (parseFloat(seekSlider.value) / 1000) * state.originalBuffer.duration;
+        state.pauseOffset = target;
+        timeCurrent.textContent = formatTime(target);
+        if (state.isPlaying) startPlayback(target);
+        else drawAllWaveforms();
+      });
+
+      btnModeSeparated.addEventListener('click', () => {
+        if (state.mixMode === 'separated') return;
+        state.mixMode = 'separated';
+        btnModeSeparated.classList.add('active');
+        btnModeOriginal.classList.remove('active');
+        if (state.isPlaying) startPlayback(getCurrentTime());
+      });
+
+      btnModeOriginal.addEventListener('click', () => {
+        if (state.mixMode === 'original') return;
+        state.mixMode = 'original';
+        btnModeOriginal.classList.add('active');
+        btnModeSeparated.classList.remove('active');
+        if (state.isPlaying) startPlayback(getCurrentTime());
+      });
+
+      btnExtractVoice1.addEventListener('click', () => {
+        if (!state.stems.length) return;
+        state.stems.forEach((s, i) => {
+          s.solo = (i === 0);
+          s.muted = false;
+        });
+        syncStemCardButtons();
+        updateWorkflowButtons('voice1');
+        applyStemGains();
+        showToast('Soloed Target Voice 1 only');
+      });
+
+      btnKaraokeMode.addEventListener('click', () => {
+        if (!state.stems.length) return;
+        state.stems.forEach((s, i) => {
+          s.solo = false;
+          s.muted = (i === 1); // Mute Voice 2, keep Voice 1 + Bass + Band
+        });
+        syncStemCardButtons();
+        updateWorkflowButtons('reattach');
+        applyStemGains();
+        showToast('Voice 1 + Reattached Instruments (Voice 2 muted)');
+      });
+
+      btnResetMix.addEventListener('click', () => {
+        if (!state.stems.length) return;
+        state.stems.forEach((s) => {
+          s.solo = false;
+          s.muted = false;
+        });
+        syncStemCardButtons();
+        updateWorkflowButtons('all');
+        applyStemGains();
+        showToast('All 4 stems active');
+      });
+
+      btnExportReattached.addEventListener('click', exportReattachedMix);
+
+      btnExportAll.addEventListener('click', () => {
+        if (!state.stems.length) return;
+        state.stems.forEach((s, i) => setTimeout(() => downloadStemWav(s), i * 180));
+        showToast('Exporting all 4 WAV stems…');
+      });
+
+      stemsList.addEventListener('click', (e) => {
+        const wf = e.target.closest('.waveform-box');
+        if (wf && state.originalBuffer) {
+          const rect = wf.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          const target = ratio * state.originalBuffer.duration;
+          state.pauseOffset = target;
+          if (state.isPlaying) startPlayback(target);
+          else drawAllWaveforms();
+          return;
+        }
+
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const idx = parseInt(btn.dataset.idx, 10);
+        const stem = state.stems[idx];
+        if (!stem) return;
+
+        const action = btn.dataset.action;
+        if (action === 'solo') {
+          stem.solo = !stem.solo;
+          btn.classList.toggle('solo-active', stem.solo);
+          applyStemGains();
+        } else if (action === 'mute') {
+          stem.muted = !stem.muted;
+          btn.classList.toggle('mute-active', stem.muted);
+          applyStemGains();
+        } else if (action === 'export') {
+          downloadStemWav(stem);
+          showToast(`Exported ${stem.name}`);
+        }
+      });
+
+      stemsList.addEventListener('input', (e) => {
+        const input = e.target.closest('input[data-action="gain"]');
+        if (!input) return;
+        const idx = parseInt(input.dataset.idx, 10);
+        const stem = state.stems[idx];
+        if (!stem) return;
+        stem.gain = parseFloat(input.value);
+        const valSpan = input.parentElement.querySelector('.gain-val');
+        if (valSpan) valSpan.textContent = `${Math.round(stem.gain * 100)}%`;
+        applyStemGains();
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.stems.length) drawAllWaveforms();
+      });
+    })();
+  </script>
+</body>
+</html>
